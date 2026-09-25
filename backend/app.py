@@ -1,0 +1,51 @@
+from flask import Flask, jsonify, request
+import psycopg2
+from psycopg2.extras import RealDictCursor
+from dotenv import load_dotenv
+import os
+
+from backend.utils import hasher
+from backend.utils import tokenJWT
+
+load_dotenv()
+
+def db_connection():
+    conn = psycopg2.connect(
+        user=os.getenv("DB_USER"),
+        password=os.getenv("DB_PASSWORD"),
+        host=os.getenv("DB_HOST"),
+        port=os.getenv("DB_PORT"),
+        database=os.getenv("DB_NAME"),
+    )
+    return conn
+
+app = Flask(__name__)
+
+@app.route('/auth/register', methods=['POST'])
+def register():
+    data = request.json
+    email = data.get('email')
+    password = data.get('password')
+
+    if not email or not password:
+        return jsonify({'error': 'Email and password are required'}), 400
+    elif len(password) < 6:
+        return jsonify({'error': 'Password must be at least 6 characters long'}), 400
+
+    conn = db_connection()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+
+    cursor.execute("select * from usuarios where email = %s", (email,))
+    existing_user = cursor.fetchone()
+
+    if existing_user:
+        return jsonify({'error': 'User already exists'}), 409
+
+    hashed_password = hasher(password)
+
+    cursor.execute("INSERT INTO usuarios (email, contraseña) VALUES (%s, %s)", (email, hashed_password))
+    conn.commit() #Guarda los cambios en la base de datos
+    cursor.close() #Cierra el cursor de la base de datos
+    conn.close()   #Cierra la conexión a la base de datos
+
+    return jsonify({'mensaje': 'Usuario registrado exitosamente'}), 201

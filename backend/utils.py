@@ -1,0 +1,33 @@
+from datetime import datetime
+
+import bcrypt
+import jwt
+from config import SECRET_KEY
+
+def hasher(password: str) -> str :
+    salt = bcrypt.gensalt(round = 12) # Genera un salt (secuencia de caracteres aleatorios), con un costo de 12
+    hashed = bcrypt.hashpw(password,salt) # Hashea la contraseña con el salt generado (ya encodificado en bytes)
+    return hashed.decode('utf-8') # Devuelve la contraseña hasheada en formato string (decodificada de bytes a string)
+
+
+def verify_psw(password: str, hashed_pw: str) -> bool:
+    return bcrypt.checkpw(password.encode('utf-8'), hashed_pw.encode('utf-8')) #Compara la contraseña ingresada con la contraseña hasheada
+
+
+def tokenJWT(user_id : int) -> str:
+    #Define que llevará el token JWT, en este caso el id del usuario 
+    payload = {
+        'user_id': user_id
+    }
+    #Genera el token JWT con la clave secreta y el algoritmo HS256
+    token = jwt.encode(payload, SECRET_KEY, algorithm='HS256')
+    return token
+
+def verifyJWT(token: str):
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=['HS256'])
+        return payload
+    except jwt.ExpiredSignatureError:
+        return None
+    except jwt.InvalidTokenError:
+        return None
