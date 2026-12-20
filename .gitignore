@@ -1,0 +1,9 @@
+# Variables de entorno (contraseñas, claves secretas)
+.env
+
+# Entorno virtual de Python
+venv/
+
+# Archivos compilados de Python
+__pycache__/
+*.pyc
