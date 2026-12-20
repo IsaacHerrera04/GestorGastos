@@ -5,8 +5,7 @@ from dotenv import load_dotenv
 import os
 from pathlib import Path
 
-from backend.utils import hasher
-from backend.utils import tokenJWT
+from backend.utils import hasher, verify_psw, tokenJWT
 
 load_dotenv(Path(__file__).parent / '.env')  # Carga el .env que está junto a este archivo
 
@@ -50,3 +49,34 @@ def register():
     conn.close()   #Cierra la conexión a la base de datos
 
     return jsonify({'mensaje': 'Usuario registrado exitosamente'}), 201
+
+
+@app.route('/auth/login',methods=['POST'])
+def login():
+    data = request.json
+    email=data.get("email")
+    password = data.get('password')
+
+    if not email or not password:
+        return jsonify({'Error': 'Email and password are required'}),400
+    
+    conn = db_connection()
+    cursor = conn.cursor(cursor_factory = RealDictCursor)
+    
+    cursor.execute("select * from usuarios where email = %s", (email,))
+    user = cursor.fetchone()
+
+    if not user:
+        cursor.close()
+        conn.close()
+        return jsonify({'Error': 'User not found'}), 401
+    if not verify_psw(password, user['contraseña']):
+        cursor.close()
+        conn.close()
+        return jsonify({'Error': 'Invalid password'}), 401
+    
+    jwt_token = tokenJWT(user['id'])
+    cursor.close()
+    conn.close()
+    
+    return jsonify({'token': jwt_token}), 200
