@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 import bcrypt
 import jwt
@@ -15,9 +15,12 @@ def verify_psw(password: str, hashed_pw: str) -> bool:
 
 
 def tokenJWT(user_id : int) -> str:
-    #Define que llevará el token JWT, en este caso el id del usuario 
+    #Define que llevará el token JWT: el id del usuario y la fecha de expiración
     payload = {
-        'user_id': user_id
+        'user_id': user_id,
+        # 'exp' es un campo estándar de JWT: después de esta hora el token deja de ser válido.
+        # Se usa UTC para que no dependa de la zona horaria del servidor.
+        'exp': datetime.now(timezone.utc) + timedelta(hours=1)
     }
     #Genera el token JWT con la clave secreta y el algoritmo HS256
     token = jwt.encode(payload, SECRET_KEY, algorithm='HS256')
