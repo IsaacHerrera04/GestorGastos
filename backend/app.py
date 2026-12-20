@@ -24,11 +24,12 @@ app = Flask(__name__)
 @app.route('/auth/register', methods=['POST'])
 def register():
     data = request.json
+    name = data.get('name')
     email = data.get('email')
     password = data.get('password')
 
-    if not email or not password:
-        return jsonify({'error': 'Email and password are required'}), 400
+    if not email or not password or not name:
+        return jsonify({'error': 'Email, password, and name are required'}), 400
     elif len(password) < 6:
         return jsonify({'error': 'Password must be at least 6 characters long'}), 400
 
@@ -43,7 +44,7 @@ def register():
 
     hashed_password = hasher(password)
 
-    cursor.execute("INSERT INTO usuarios (email, contraseña) VALUES (%s, %s)", (email, hashed_password))
+    cursor.execute("INSERT INTO usuarios (nombre,email,contraseña) VALUES (%s, %s, %s)", (name, email, hashed_password))
     conn.commit() #Guarda los cambios en la base de datos
     cursor.close() #Cierra el cursor de la base de datos
     conn.close()   #Cierra la conexión a la base de datos
