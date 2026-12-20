@@ -2,11 +2,11 @@ from datetime import datetime
 
 import bcrypt
 import jwt
-from config import SECRET_KEY
+from backend.config import SECRET_KEY
 
 def hasher(password: str) -> str :
-    salt = bcrypt.gensalt(round = 12) # Genera un salt (secuencia de caracteres aleatorios), con un costo de 12
-    hashed = bcrypt.hashpw(password,salt) # Hashea la contraseña con el salt generado (ya encodificado en bytes)
+    salt = bcrypt.gensalt(rounds=12) # Genera un salt (secuencia de caracteres aleatorios), con un costo de 12
+    hashed = bcrypt.hashpw(password.encode('utf-8'), salt) # Hashea la contraseña con el salt generado (ya encodificado en bytes)
     return hashed.decode('utf-8') # Devuelve la contraseña hasheada en formato string (decodificada de bytes a string)
 
 

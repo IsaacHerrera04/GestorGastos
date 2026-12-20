@@ -3,11 +3,12 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 from dotenv import load_dotenv
 import os
+from pathlib import Path
 
 from backend.utils import hasher
 from backend.utils import tokenJWT
 
-load_dotenv()
+load_dotenv(Path(__file__).parent / '.env')  # Carga el .env que está junto a este archivo
 
 def db_connection():
     conn = psycopg2.connect(
