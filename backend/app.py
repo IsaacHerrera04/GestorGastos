@@ -23,7 +23,7 @@ app = Flask(__name__)
 
 @app.route('/auth/register', methods=['POST'])
 def register():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     name = data.get('name')
     email = data.get('email')
     password = data.get('password')
@@ -54,7 +54,7 @@ def register():
 
 @app.route('/auth/login',methods=['POST'])
 def login():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     email=data.get("email")
     password = data.get('password')
 
