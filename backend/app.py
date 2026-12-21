@@ -129,4 +129,37 @@ def listar_categorias(user_id):
     conn.close()
     return jsonify(categorias), 200
     
+@app.route('/categorias/<int:id>', methods=['PUT'])
+@login_requerido
+def editar_categoria(user_id,id):
+    data = request.get_json(silent=True) or {}
+    nombre = data.get('name')
+    if not nombre:
+        return jsonify({'error': 'Name is required'}), 400
+    conn = db_connection()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+    cursor.execute("update categorias set nombre = %s where id = %s and usuario_id = %s returning id, nombre as name", (nombre, id, user_id))
+    updated_category = cursor.fetchone()
+    if cursor.rowcount == 0:
+            cursor.close()
+            conn.close()
+            return jsonify({'error': 'Category not found'}), 404
+    conn.commit()
+    cursor.close()
+    conn.close()
+    return jsonify(updated_category), 200
 
+@app.route('/categorias/<int:id>', methods=['DELETE'])
+@login_requerido
+def eliminar_categoria(user_id,id):
+    conn = db_connection()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+    cursor.execute("delete from categorias where id = %s and usuario_id = %s", (id, user_id))
+    if cursor.rowcount == 0:
+        cursor.close()
+        conn.close()
+        return jsonify({'error': 'Category not found'}), 404
+    conn.commit()
+    cursor.close()
+    conn.close()
+    return '', 204    # Esto es un código de estado HTTP que indica que la solicitud se ha procesado correctamente, pero no hay contenido que devolver.
