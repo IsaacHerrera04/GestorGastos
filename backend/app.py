@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 import os
 from pathlib import Path
 
-from backend.utils import hasher, verify_psw, tokenJWT
+from backend.utils import hasher, verify_psw, tokenJWT, login_requerido
 
 load_dotenv(Path(__file__).parent / '.env')  # Carga el .env que está junto a este archivo
 
@@ -81,3 +81,17 @@ def login():
     conn.close()
     
     return jsonify({'token': jwt_token}), 200
+
+@app.route('/auth/me', methods=['GET'])
+@login_requerido
+def me(user_id):        
+    conn = db_connection()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+
+    cursor.execute("select nombre,email,created_at from usuarios where id = %s", (user_id,))
+    user = cursor.fetchone() 
+    cursor.close()
+    conn.close()
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+    return jsonify(user), 200
