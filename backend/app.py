@@ -95,3 +95,38 @@ def me(user_id):
     if not user:
         return jsonify({'error': 'User not found'}), 404
     return jsonify(user), 200
+
+@app.route('/categorias', methods=['POST'])
+@login_requerido
+def crear_categoria(user_id):
+    data = request.get_json(silent=True) or {}
+    nombre = data.get('name')
+    if not nombre:
+        return jsonify({'error': 'Name is required'}), 400
+    conn = db_connection()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+    cursor.execute("select * from categorias where nombre = %s and usuario_id = %s", (nombre, user_id))
+    existing_category = cursor.fetchone()
+    if existing_category:
+        cursor.close()
+        conn.close()
+        return jsonify({'error': 'Category already exists'}), 409
+    cursor.execute("insert into categorias (nombre, usuario_id) values (%s,%s) returning id, nombre", (nombre, user_id))
+    categoria_id = cursor.fetchone()['id']
+    conn.commit()
+    cursor.close()
+    conn.close()
+    return jsonify({'id': categoria_id, 'name': nombre}), 201
+
+@app.route('/categorias', methods=['GET'])
+@login_requerido
+def listar_categorias(user_id):
+    conn = db_connection()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+    cursor.execute("select id, nombre as name from categorias where usuario_id = %s order by nombre", (user_id,))
+    categorias = cursor.fetchall()
+    cursor.close()
+    conn.close()
+    return jsonify(categorias), 200
+    
+
