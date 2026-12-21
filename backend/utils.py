@@ -34,3 +34,21 @@ def verifyJWT(token: str):
         return None
     except jwt.InvalidTokenError:
         return None
+
+from functools import wraps
+from flask import request, jsonify
+
+def login_requerido(f):
+    @wraps(f)  #Preserva la información de la función original (nombre, docstring, etc.) al envolverla con el decorador
+    def wrapper(*args, **kwargs):
+        auth_header = request.headers.get('Authorization')
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return jsonify({"error": "Authorization header missing or invalid"}), 401
+        tk = auth_header.split("Bearer ")[1] 
+        payload = verifyJWT(tk)
+        if payload is None:
+            return jsonify({"error": "Invalid or expired token"}), 401
+
+
+        return f(payload['user_id'], *args, **kwargs)
+    return wrapper
