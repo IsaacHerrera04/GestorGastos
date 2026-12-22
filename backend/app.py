@@ -204,3 +204,18 @@ def crear_gasto(user_id):
     cursor.close()
     conn.close()
     return jsonify({'id': gasto_id, 'description': description, 'amount': amount, 'date': fecha.isoformat(), 'category_id': category}), 201
+
+
+@app.route('/gastos', methods=['GET'])
+@login_requerido
+def listar_gastos(user_id):
+    conn = db_connection()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+    cursor.execute('select g.id, g.descripcion as description, g.cantidad as amount, g.fecha as date, g.categoria_id as category_id, c.nombre as category_name from gastos g join categorias c on g.categoria_id = c.id where g.usuario_id = %s order by g.fecha desc, g.id desc', (user_id,))
+    gastos = cursor.fetchall()
+    for gasto in gastos:
+        gasto['date'] = gasto['date'].isoformat() 
+        gasto['amount'] = float(gasto['amount'])
+    cursor.close()
+    conn.close()
+    return jsonify(gastos), 200
