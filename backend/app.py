@@ -219,3 +219,35 @@ def listar_gastos(user_id):
     cursor.close()
     conn.close()
     return jsonify(gastos), 200
+
+@app.route('/gastos/<int:id>', methods=['GET'])
+@login_requerido
+def obtener_gasto(user_id, id):
+    conn = db_connection()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+    cursor.execute('select g.id, g.descripcion as description, g.cantidad as amount, g.fecha as date, g.categoria_id as category_id, c.nombre as category_name from gastos g join categorias c on g.categoria_id = c.id where g.usuario_id = %s and g.id = %s', (user_id, id))
+    gasto = cursor.fetchone()
+    if not gasto:
+        cursor.close()
+        conn.close()
+        return jsonify({'error': 'Expense not found'}), 404
+    gasto['date'] = gasto['date'].isoformat() 
+    gasto['amount'] = float(gasto['amount'])
+    cursor.close()
+    conn.close()
+    return jsonify(gasto), 200
+
+@app.route('/gastos/<int:id>', methods=['DELETE'])
+@login_requerido
+def eliminar_gasto(user_id, id):
+    conn = db_connection()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+    cursor.execute('delete from gastos where id = %s and usuario_id = %s', (id, user_id))
+    if cursor.rowcount == 0:
+        cursor.close()
+        conn.close()
+        return jsonify({'error': 'Expense not found'}), 404
+    conn.commit()
+    cursor.close()
+    conn.close()
+    return '', 204
