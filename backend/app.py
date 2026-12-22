@@ -4,6 +4,7 @@ from psycopg2.extras import RealDictCursor
 from dotenv import load_dotenv
 import os
 from pathlib import Path
+from datetime import date, datetime
 
 from backend.utils import hasher, verify_psw, tokenJWT, login_requerido
 
@@ -163,3 +164,43 @@ def eliminar_categoria(user_id,id):
     cursor.close()
     conn.close()
     return '', 204    # Esto es un código de estado HTTP que indica que la solicitud se ha procesado correctamente, pero no hay contenido que devolver.
+
+@app.route('/gastos', methods=['POST'])
+@login_requerido
+def crear_gasto(user_id):
+    data = request.get_json(silent=True) or {}
+    description = data.get('description')
+    amount = data.get('amount')
+    category = data.get('category_id')
+    fecha = data.get('date')
+    if not description or not amount or not category:
+        return jsonify({'error': 'All fields are required'}), 400
+
+    if not isinstance(amount, (int, float)) or amount <= 0:
+        return jsonify({'error': 'Amount must be a positive number'}), 400
+
+    if not isinstance(category, int):
+        return jsonify({'error': 'Category must be a valid ID'}), 400
+
+    if fecha is None:
+        fecha = datetime.now().date()  # Si no se proporciona una fecha, se establece la fecha actual
+    else:
+        try:
+            fecha = date.fromisoformat(fecha)  # Convierte la cadena de fecha en un objeto date
+        except (ValueError, TypeError):
+            return jsonify({'error': 'Date must be in YYYY-MM-DD format'}), 400
+
+    conn = db_connection()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+    cursor.execute('select * from categorias where id = %s and usuario_id = %s', (category, user_id))
+    category_exists = cursor.fetchone()
+    if not category_exists:
+        cursor.close()
+        conn.close()
+        return jsonify({'error': 'Category does not exist'}), 400
+    cursor.execute('insert into gastos (descripcion, cantidad, categoria_id, fecha, usuario_id) values (%s,%s,%s,%s,%s) returning id, descripcion as description, cantidad as amount, categoria_id as category_id, fecha as date', (description, amount, category, fecha, user_id))
+    gasto_id = cursor.fetchone()['id']
+    conn.commit()
+    cursor.close()
+    conn.close()
+    return jsonify({'id': gasto_id, 'description': description, 'amount': amount, 'date': fecha.isoformat(), 'category_id': category}), 201
