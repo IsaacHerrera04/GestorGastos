@@ -324,5 +324,27 @@ def editar_gasto(user_id,id):
     conn.close()
     return jsonify(updated), 200
     
+@app.route('/resumen', methods=['GET'])
+@login_requerido
+def resumir_mes(user_id):
+    mes = request.args.get('mes')
+    if not mes:
+        return jsonify({'error': 'Month is required'}), 400
+    try:
+        mes = date.fromisoformat(mes + '-01')  # Primer día del mes
+    except ValueError:
+        return jsonify({'error': 'Month must be in YYYY-MM format'}), 400
 
-        
+    conn = db_connection()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+    cursor.execute("select c.id as category_id, c.nombre as category_name, SUM(g.cantidad) as total from gastos g join categorias c on c.id = g.categoria_id where g.usuario_id = %s and g.fecha >= %s and g.fecha < %s + interval '1 month' group by c.id, c.nombre order by total desc", (user_id, mes, mes))
+    categorias = cursor.fetchall()
+    cursor.close()
+    conn.close()
+
+    total = 0
+    for categoria in categorias:
+        total += categoria['total']  # Se suma como Decimal para no perder precisión
+        categoria['total'] = float(categoria['total'])
+
+    return jsonify({'month': mes.strftime('%Y-%m'), 'total': float(total), 'categories': categorias}), 200
