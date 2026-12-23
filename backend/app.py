@@ -251,3 +251,49 @@ def eliminar_gasto(user_id, id):
     cursor.close()
     conn.close()
     return '', 204
+
+@app.route('/gastos/<int:id>', methods=['PUT'])
+@login_requerido
+def editar_gasto(user_id,id):
+    data = request.get_json(silent=True) or {}
+    description = data.get('description')
+    amount = data.get('amount')
+    category = data.get('category_id')
+    fecha = data.get('date')
+
+    if not description or not amount or not category or not fecha:
+        return jsonify({"error": "All fields are required"}), 400
+    if not isinstance(amount, (int, float)) or amount <= 0:
+        return jsonify({"error": "Amount must be a positive number"}), 400
+    if not isinstance(category, int):
+        return jsonify({"error": "Category must be a valid ID"}), 400
+    try:
+        fecha = date.fromisoformat(fecha)
+    except (ValueError, TypeError):
+        return jsonify({"error": "Date must be in YYYY-MM-DD format"}), 400
+
+    conn = db_connection()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+    cursor.execute('select * from gastos where id = %s and usuario_id = %s', (id,user_id))
+    gasto = cursor.fetchone()
+    if not gasto:
+        cursor.close()
+        conn.close()
+        return jsonify({"error":"Expense not found"}), 404
+    cursor.execute('select * from categorias where id = %s and usuario_id = %s', (category,user_id))
+    categoryy = cursor.fetchone()
+    if not categoryy:
+        cursor.close()
+        conn.close()
+        return jsonify({"error":"Category does not exist"}), 400 
+    cursor.execute('update gastos set descripcion = %s, cantidad = %s, categoria_id = %s, fecha = %s where id=%s and usuario_id = %s returning id, descripcion as description, cantidad as amount, categoria_id as category_id, fecha as date', (description,amount,category,fecha,id,user_id))
+    updated = cursor.fetchone()
+    updated['amount'] = float(updated['amount'])
+    updated['date'] = updated['date'].isoformat()
+    conn.commit()
+    cursor.close()
+    conn.close()
+    return jsonify(updated), 200
+    
+
+        
