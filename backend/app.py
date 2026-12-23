@@ -209,9 +209,38 @@ def crear_gasto(user_id):
 @app.route('/gastos', methods=['GET'])
 @login_requerido
 def listar_gastos(user_id):
+    query = 'select g.id, g.descripcion as description, g.cantidad as amount, g.fecha as date, g.categoria_id as category_id, c.nombre as category_name from gastos g join categorias c on g.categoria_id = c.id where g.usuario_id = %s'
+    params = [user_id]
+    desde = request.args.get('desde')
+    hasta = request.args.get('hasta')
+    categoria = request.args.get('categoria')
+    if desde:
+        try:
+            desde = date.fromisoformat(desde)
+        except (ValueError, TypeError):
+            return jsonify({'error': 'Date must be in YYYY-MM-DD format'}), 400  
+        query += ' and g.fecha >= %s'
+        params.append(desde)
+    if hasta:
+        try:
+            hasta = date.fromisoformat(hasta)
+        except (ValueError, TypeError):
+            return jsonify({'error': 'Date must be in YYYY-MM-DD format'}), 400
+        
+        query += ' and g.fecha <= %s'
+        params.append(hasta)
+    if categoria:
+        try:
+            categoria = int(categoria)  # Los query params siempre llegan como texto
+        except ValueError:
+            return jsonify({'error': 'Category must be a valid ID'}), 400
+        query += ' and g.categoria_id = %s'
+        params.append(categoria)
+    query += ' order by g.fecha desc, g.id desc'
     conn = db_connection()
     cursor = conn.cursor(cursor_factory=RealDictCursor)
-    cursor.execute('select g.id, g.descripcion as description, g.cantidad as amount, g.fecha as date, g.categoria_id as category_id, c.nombre as category_name from gastos g join categorias c on g.categoria_id = c.id where g.usuario_id = %s order by g.fecha desc, g.id desc', (user_id,))
+    cursor.execute(query, params)
+        
     gastos = cursor.fetchall()
     for gasto in gastos:
         gasto['date'] = gasto['date'].isoformat() 
