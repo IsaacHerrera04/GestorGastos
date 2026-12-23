@@ -38,6 +38,7 @@ def verifyJWT(token: str):
 from functools import wraps
 from flask import request, jsonify
 
+# Decorador para las rutas que necesitan sesión: valida el token y le pasa el user_id a la ruta
 def login_requerido(f):
     @wraps(f)  #Preserva la información de la función original (nombre, docstring, etc.) al envolverla con el decorador
     def wrapper(*args, **kwargs):

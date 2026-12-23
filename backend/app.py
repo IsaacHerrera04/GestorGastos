@@ -22,8 +22,11 @@ def db_connection():
 
 app = Flask(__name__)
 
+# Autenticación
+
 @app.route('/auth/register', methods=['POST'])
 def register():
+    # Si el body no es JSON válido queda como {} y la validación de abajo responde 400
     data = request.get_json(silent=True) or {}
     name = data.get('name')
     email = data.get('email')
@@ -97,6 +100,8 @@ def me(user_id):
         return jsonify({'error': 'User not found'}), 404
     return jsonify(user), 200
 
+# Categorías: cada usuario tiene las suyas, por eso todas las consultas filtran por usuario_id
+
 @app.route('/categorias', methods=['POST'])
 @login_requerido
 def crear_categoria(user_id):
@@ -141,7 +146,7 @@ def editar_categoria(user_id,id):
     cursor = conn.cursor(cursor_factory=RealDictCursor)
     cursor.execute("update categorias set nombre = %s where id = %s and usuario_id = %s returning id, nombre as name", (nombre, id, user_id))
     updated_category = cursor.fetchone()
-    if cursor.rowcount == 0:
+    if cursor.rowcount == 0: # No existe o es de otro usuario, en ambos casos se responde 404
             cursor.close()
             conn.close()
             return jsonify({'error': 'Category not found'}), 404
@@ -153,6 +158,7 @@ def editar_categoria(user_id,id):
 @app.route('/categorias/<int:id>', methods=['DELETE'])
 @login_requerido
 def eliminar_categoria(user_id,id):
+    # Al borrar una categoría también se borran sus gastos (ON DELETE CASCADE)
     conn = db_connection()
     cursor = conn.cursor(cursor_factory=RealDictCursor)
     cursor.execute("delete from categorias where id = %s and usuario_id = %s", (id, user_id))
@@ -163,7 +169,9 @@ def eliminar_categoria(user_id,id):
     conn.commit()
     cursor.close()
     conn.close()
-    return '', 204    # Esto es un código de estado HTTP que indica que la solicitud se ha procesado correctamente, pero no hay contenido que devolver.
+    return '', 204 # Se borró correctamente, no hay contenido que devolver
+
+# Gastos
 
 @app.route('/gastos', methods=['POST'])
 @login_requerido
@@ -192,6 +200,7 @@ def crear_gasto(user_id):
 
     conn = db_connection()
     cursor = conn.cursor(cursor_factory=RealDictCursor)
+    # La llave foránea solo revisa que la categoría exista, no que sea del usuario
     cursor.execute('select * from categorias where id = %s and usuario_id = %s', (category, user_id))
     category_exists = cursor.fetchone()
     if not category_exists:
@@ -209,6 +218,8 @@ def crear_gasto(user_id):
 @app.route('/gastos', methods=['GET'])
 @login_requerido
 def listar_gastos(user_id):
+    # Los filtros son opcionales, así que la consulta se arma según los que lleguen.
+    # Los valores siempre van en params para evitar inyección SQL.
     query = 'select g.id, g.descripcion as description, g.cantidad as amount, g.fecha as date, g.categoria_id as category_id, c.nombre as category_name from gastos g join categorias c on g.categoria_id = c.id where g.usuario_id = %s'
     params = [user_id]
     desde = request.args.get('desde')
@@ -242,6 +253,7 @@ def listar_gastos(user_id):
     cursor.execute(query, params)
         
     gastos = cursor.fetchall()
+    # La base devuelve date y Decimal, se convierten para que el JSON quede limpio
     for gasto in gastos:
         gasto['date'] = gasto['date'].isoformat() 
         gasto['amount'] = float(gasto['amount'])
@@ -284,6 +296,7 @@ def eliminar_gasto(user_id, id):
 @app.route('/gastos/<int:id>', methods=['PUT'])
 @login_requerido
 def editar_gasto(user_id,id):
+    # PUT reemplaza el gasto completo, por eso aquí la fecha sí es obligatoria
     data = request.get_json(silent=True) or {}
     description = data.get('description')
     amount = data.get('amount')
@@ -324,6 +337,8 @@ def editar_gasto(user_id,id):
     conn.close()
     return jsonify(updated), 200
     
+# Resumen
+
 @app.route('/resumen', methods=['GET'])
 @login_requerido
 def resumir_mes(user_id):
